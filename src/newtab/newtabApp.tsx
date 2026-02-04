@@ -1,50 +1,56 @@
 import React, { useEffect, useMemo, useState } from "react";
 import type { Settings, Todo } from "@/lib/defaults";
 import { defaultSettings } from "@/lib/defaults";
-import { loadSettings, loadTodos, onSettingsChanged, saveTodos } from "@/lib/storage";
-import { formatTime, greetingForHour, safeUrl, uid } from "@/lib/utils";
-import "@/ui/app.css";
-
-function openOptions(): void {
-  try {
-    if (typeof chrome !== "undefined" && chrome.runtime?.openOptionsPage) {
-      chrome.runtime.openOptionsPage();
-      return;
-    }
-  } catch {
-    // ignore
-  }
-  window.location.href = "/options.html";
-}
+import {
+  loadSettings,
+  loadTodos,
+  onSettingsChanged,
+  saveTodos,
+} from "@/lib/storage";
+import {
+  formatLockDate,
+  formatTime,
+  greetingForHour,
+  safeUrl,
+  uid,
+} from "@/lib/utils";
+import WallpaperBackground from "@/wallpaper/WallpaperBackground";
+import type { WallpaperAttribution } from "@/wallpaper/types";
+import FeedPanel from "@/feed/FeedPanel";
+import { loadGithubToken } from "@/feed/githubToken";
 
 function applyThemeToBody(settings: Settings): void {
   const body = document.body;
-  body.classList.remove("theme-clean", "theme-dark", "theme-photo");
-  body.classList.add(`theme-${settings.theme}`);
   document.documentElement.classList.toggle("dark", settings.theme === "dark");
-  if (settings.theme === "photo" && settings.photoUrl) {
-    const url = safeUrl(settings.photoUrl);
-    body.style.setProperty("--bg-image", url ? `url("${url}")` : "none");
-  } else {
-    body.style.removeProperty("--bg-image");
-  }
+  document.documentElement.style.colorScheme =
+    settings.theme === "dark" ? "dark" : "light";
 }
 
 export default function NewtabApp(): React.JSX.Element {
   const [settings, setSettings] = useState<Settings>(defaultSettings);
   const [todos, setTodos] = useState<Todo[]>([]);
+  const [hydrated, setHydrated] = useState<boolean>(false);
   const [now, setNow] = useState<Date>(() => new Date());
   const [todoText, setTodoText] = useState<string>("");
-  const [query, setQuery] = useState<string>("");
+  const [attribution, setAttribution] = useState<WallpaperAttribution | null>(
+    null,
+  );
+  const [githubToken, setGithubToken] = useState<string>("");
 
   useEffect(() => {
     let mounted = true;
     void (async () => {
-      const [s, t] = await Promise.all([loadSettings(), loadTodos()]);
+      const [s, t, token] = await Promise.all([
+        loadSettings(),
+        loadTodos(),
+        loadGithubToken(),
+      ]);
       if (!mounted) return;
       setSettings(s);
       setTodos(t);
       applyThemeToBody(s);
+      setGithubToken(token);
+      setHydrated(true);
     })();
     const unsub = onSettingsChanged((next) => {
       setSettings(next);
@@ -69,19 +75,14 @@ export default function NewtabApp(): React.JSX.Element {
     await saveTodos(next);
   }
 
-  function submitSearch(e: React.FormEvent): void {
-    e.preventDefault();
-    const q = query.trim();
-    if (!q) return;
-    const url = `https://www.google.com/search?q=${encodeURIComponent(q)}`;
-    window.location.href = url;
-  }
-
   function addTodo(e: React.FormEvent): void {
     e.preventDefault();
     const text = todoText.trim();
     if (!text) return;
-    const next: Todo[] = [{ id: uid("t"), text, done: false, createdAt: Date.now() }, ...todos];
+    const next: Todo[] = [
+      { id: uid("t"), text, done: false, createdAt: Date.now() },
+      ...todos,
+    ];
     setTodoText("");
     void persist(next);
   }
@@ -96,134 +97,161 @@ export default function NewtabApp(): React.JSX.Element {
     void persist(next);
   }
 
+  const photoBg = settings.theme === "photo" ? safeUrl(settings.photoUrl) : "";
+  const lockDate = useMemo(() => formatLockDate(now), [now]);
+
   return (
-    <div className="min-h-full px-6 py-10">
-      <div className="mx-auto grid w-full max-w-[1100px] grid-cols-1 gap-5 lg:grid-cols-[1.35fr_0.85fr]">
-        <section className="glass-panel overflow-hidden">
-          <header className="flex items-start justify-between gap-6 border-b border-black/5 px-6 py-5 dark:border-white/10">
-            <div className="min-w-0">
-              <div className="text-[40px] font-semibold tracking-[-0.04em] leading-none">
-                {formatTime(now)}
+    <div
+      className={`relative min-h-screen ${
+        settings.wallpaperEnabled || photoBg
+          ? "bg-black"
+          : "bg-loginGlow dark:bg-loginGlowDark"
+      }`}
+    >
+      {hydrated ? (
+        <WallpaperBackground
+          settings={settings}
+          onAttributionChange={setAttribution}
+        />
+      ) : null}
+      {hydrated && !settings.wallpaperEnabled && photoBg ? (
+        <>
+          <img
+            className="fixed inset-0 z-0 h-full w-full object-cover"
+            src={photoBg}
+            alt=""
+          />
+          <div className="fixed inset-0 z-10 pointer-events-none bg-wallpaperOverlay" />
+        </>
+      ) : null}
+
+      {/* <div className="relative z-20 flex min-h-screen flex-col items-center justify-center px-6 text-white">
+        <div className="text-center drop-shadow-[0_12px_40px_rgba(0,0,0,0.65)]">
+          <div className="text-[22px] font-semibold tracking-[-0.01em] text-white/90">
+            {lockDate}
+          </div>
+          <div className="mt-2 text-[108px] font-semibold leading-none tracking-[-0.06em] text-white">
+            {formatTime(now)}
+          </div>
+          <div className="mt-4 text-[14px] text-white/75">
+            {greeting}
+            {displayName ? `, ${displayName}` : ""}.
+          </div>
+        </div>
+      </div> */}
+
+      <div className="fixed bottom-8 z-30 w-full">
+        <div className="flex justify-between gap-4 mx-4">
+          <FeedPanel settings={settings} githubToken={githubToken} />
+
+          <div className="flex max-h-[42vh] max-w-96 flex-col overflow-hidden rounded-3xl border border-white/15 bg-black/20 shadow-[0_30px_90px_rgba(0,0,0,0.45)] backdrop-blur-2xl">
+            <div className="flex items-center justify-between gap-4 border-b border-white/10 px-6 py-4">
+              <div>
+                <div className="text-[15px] font-semibold text-white/95">
+                  Todos
+                </div>
+                <div className="text-[12px] text-white/70">
+                  Stored locally in this browser
+                </div>
               </div>
-              <div className="mt-1 text-[15px] text-slate-600 dark:text-slate-300">
-                {greeting}
-                {displayName ? `, ${displayName}` : ""}.
+              <div className="text-[12px] text-white/70">
+                {todos.length} items
               </div>
             </div>
-            <button className="btn shrink-0" onClick={openOptions} type="button" aria-label="Open settings">
-              Settings
-            </button>
-          </header>
 
-          <div className="px-6 py-5">
-            {settings.showSearch ? (
-              <form onSubmit={submitSearch} className="flex items-center gap-3">
+            <div className="min-h-0 flex-1 px-6 py-5">
+              <form onSubmit={addTodo} className="flex items-center gap-3">
                 <input
-                  className="control"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search Google"
-                  autoFocus
+                  className="h-11 w-full rounded-2xl border border-white/15 bg-white/10 px-4 text-[15px] text-white placeholder:text-white/60 shadow-sm outline-none focus:border-white/25 focus:ring-4 focus:ring-white/10"
+                  value={todoText}
+                  onChange={(e) => setTodoText(e.target.value)}
+                  placeholder="Add a task…"
                 />
-                <button className="btn btn-primary w-[110px]" type="submit">
-                  Search
+                <button
+                  className="inline-flex h-11 w-[90px] items-center justify-center rounded-2xl bg-white/90 text-[15px] font-semibold text-black shadow-sm transition hover:bg-white"
+                  type="submit"
+                >
+                  Add
                 </button>
               </form>
-            ) : null}
 
-            <div className="mt-5 flex items-center justify-between">
-              <div className="text-[13px] font-semibold text-slate-600 dark:text-slate-300">
-                Shortcuts
-              </div>
-              <div className="text-[12px] text-slate-500 dark:text-slate-400">
-                {settings.links.length} saved
-              </div>
-            </div>
-
-            <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-              {settings.links.map((l) => {
-                const url = safeUrl(l.url);
-                return (
-                  <a
-                    key={l.id}
-                    href={url || "#"}
-                    target={settings.openLinksInNewTab ? "_blank" : "_self"}
-                    rel="noreferrer"
-                    onClick={(e) => {
-                      if (!url) e.preventDefault();
-                    }}
-                    className="group rounded-3xl border border-black/10 bg-white/50 p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-black/15 hover:bg-white/60 dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/10"
-                  >
-                    <div className="truncate text-[15px] font-semibold text-slate-900 dark:text-slate-100">
-                      {l.title || "Untitled"}
-                    </div>
-                    <div className="mt-0.5 truncate text-[12px] text-slate-500 dark:text-slate-400">
-                      {url || "Invalid URL"}
-                    </div>
-                  </a>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-
-        <section className="glass-panel overflow-hidden">
-          <header className="border-b border-black/5 px-6 py-5 dark:border-white/10">
-            <div className="text-[15px] font-semibold">Todo</div>
-            <div className="mt-0.5 text-[12px] text-slate-500 dark:text-slate-400">
-              Stored locally in this browser
-            </div>
-          </header>
-          <div className="px-6 py-5">
-            <form onSubmit={addTodo} className="flex items-center gap-3">
-              <input
-                className="control"
-                value={todoText}
-                onChange={(e) => setTodoText(e.target.value)}
-                placeholder="Add a task…"
-              />
-              <button className="btn btn-primary w-[90px]" type="submit">
-                Add
-              </button>
-            </form>
-
-            <div className="mt-4 space-y-2">
-              {todos.length === 0 ? (
-                <div className="text-[12px] text-slate-500 dark:text-slate-400">No todos yet.</div>
-              ) : null}
-              {todos.map((t) => (
-                <div
-                  key={t.id}
-                  className="flex items-start gap-3 rounded-3xl border border-black/10 bg-white/40 px-4 py-3 shadow-sm dark:border-white/10 dark:bg-white/5"
-                >
-                  <input
-                    type="checkbox"
-                    checked={t.done}
-                    onChange={() => toggleTodo(t.id)}
-                    aria-label="Toggle todo"
-                    className="mt-1 h-4 w-4 accent-blue-500"
-                  />
+              <div className="mt-4 min-h-0 flex-1 space-y-2 overflow-auto pr-1">
+                {todos.length === 0 ? (
+                  <div className="text-[12px] text-white/70">No todos yet.</div>
+                ) : null}
+                {todos.slice(0, 50).map((t) => (
                   <div
-                    className={`min-w-0 flex-1 text-[14px] leading-snug ${
-                      t.done ? "line-through opacity-70" : ""
-                    }`}
+                    key={t.id}
+                    className="flex items-start gap-3 rounded-3xl border border-white/10 bg-white/10 px-4 py-3 shadow-sm"
                   >
-                    {t.text}
+                    <input
+                      type="checkbox"
+                      checked={t.done}
+                      onChange={() => toggleTodo(t.id)}
+                      aria-label="Toggle todo"
+                      className="mt-1 h-4 w-4"
+                    />
+                    <div
+                      className={`min-w-0 flex-1 text-[14px] leading-snug text-white ${
+                        t.done ? "line-through opacity-70" : ""
+                      }`}
+                    >
+                      {t.text}
+                    </div>
+                    <button
+                      className="inline-flex h-9 items-center justify-center rounded-2xl border border-white/10 bg-white/10 px-3 text-[14px] font-semibold text-white/90 hover:bg-white/15"
+                      type="button"
+                      onClick={() => deleteTodo(t.id)}
+                      aria-label="Delete"
+                    >
+                      ✕
+                    </button>
                   </div>
-                  <button
-                    className="btn h-9 rounded-2xl px-3 text-[14px]"
-                    type="button"
-                    onClick={() => deleteTodo(t.id)}
-                    aria-label="Delete"
-                  >
-                    ✕
-                  </button>
-                </div>
-              ))}
+                ))}
+                {todos.length > 50 ? (
+                  <div className="text-[12px] text-white/60">
+                    Showing 50 of {todos.length}…
+                  </div>
+                ) : null}
+              </div>
             </div>
           </div>
-        </section>
+        </div>
       </div>
+
+      {settings.wallpaperEnabled &&
+      settings.wallpaperSource === "unsplash" &&
+      settings.wallpaperAttribution &&
+      attribution ? (
+        <div className="fixed bottom-4 left-4 z-30 text-[12px] text-white/80 drop-shadow">
+          <a
+            className="underline decoration-white/30 underline-offset-2 hover:text-white"
+            href={attribution.photoUrl}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Photo
+          </a>{" "}
+          <span className="text-white/70">by</span>{" "}
+          <a
+            className="underline decoration-white/30 underline-offset-2 hover:text-white"
+            href={attribution.authorUrl}
+            target="_blank"
+            rel="noreferrer"
+          >
+            {attribution.authorName}
+          </a>{" "}
+          <span className="text-white/70">on</span>{" "}
+          <a
+            className="underline decoration-white/30 underline-offset-2 hover:text-white"
+            href={attribution.providerUrl}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Unsplash
+          </a>
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -1,0 +1,6 @@
+[
+  { "type": "image", "src": "assets/media/bg1.svg", "duration": 45000 },
+  { "type": "image", "src": "assets/media/bg2.svg", "duration": 45000 },
+  { "type": "image", "src": "assets/media/bg3.svg", "duration": 60000 }
+]
+

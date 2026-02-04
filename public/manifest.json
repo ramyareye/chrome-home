@@ -4,9 +4,18 @@
   "version": "0.1.0",
   "description": "Personalized new tab with shortcuts, search, and todos.",
   "permissions": ["storage"],
+  "host_permissions": [
+    "https://api.unsplash.com/*",
+    "https://images.unsplash.com/*",
+    "https://plus.unsplash.com/*",
+    "https://api.github.com/*",
+    "https://avatars.githubusercontent.com/*"
+  ],
   "chrome_url_overrides": {
     "newtab": "newtab.html"
   },
-  "options_page": "options.html"
+  "options_page": "options.html",
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'; img-src 'self' data: blob: https://images.unsplash.com https://plus.unsplash.com https://avatars.githubusercontent.com; connect-src 'self' https://api.unsplash.com https://images.unsplash.com https://plus.unsplash.com https://api.github.com;"
+  }
 }
-

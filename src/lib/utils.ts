@@ -23,3 +23,6 @@ export function formatTime(now: Date): string {
   return now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
+export function formatLockDate(now: Date): string {
+  return now.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
+}
