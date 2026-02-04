@@ -3,7 +3,13 @@ import type { Settings } from "@/lib/defaults";
 import type { FeedRange, RepoItem } from "@/feed/types";
 import { fetchTrendingRepos } from "@/feed/github";
 import { loadFeedCache, saveFeedCache } from "@/feed/cache";
+import {
+  filterUnreadItems,
+  loadReadIds,
+  saveReadIds,
+} from "@/feed/readState";
 import { saveSettings } from "@/lib/storage";
+import Panel from "@/ui/Panel";
 
 const RANGE_LABEL: Record<FeedRange, string> = {
   daily: "Daily",
@@ -66,6 +72,8 @@ export default function FeedPanel({
   const [error, setError] = useState<string>("");
   const [rateLimited, setRateLimited] = useState<boolean>(false);
   const avatarPrefetchRef = useRef<HTMLImageElement[]>([]);
+  const readIdsRef = useRef<Set<number>>(new Set());
+  const readIdsLoadedRef = useRef<boolean>(false);
 
   const perPage = Math.max(5, Math.min(20, settings.feedItems));
   const language = settings.feedLanguage;
@@ -75,6 +83,23 @@ export default function FeedPanel({
     const lang = language ? language : "All Languages";
     return `${lang} · ${RANGE_LABEL[range]}`;
   }, [language, range]);
+
+  function applyReadIds(next: Set<number>): void {
+    readIdsRef.current = next;
+    readIdsLoadedRef.current = true;
+  }
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const ids = await loadReadIds();
+      if (cancelled) return;
+      applyReadIds(ids);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!settings.feedEnabled) return;
@@ -86,9 +111,19 @@ export default function FeedPanel({
       setRateLimited(false);
       setLoading(true);
       try {
+        const currentReadIds = readIdsLoadedRef.current
+          ? readIdsRef.current
+          : await loadReadIds();
+        if (cancelled) return;
+        if (!readIdsLoadedRef.current) {
+          applyReadIds(currentReadIds);
+        }
+
         const cached = await loadFeedCache({ language, range });
         if (!cancelled && cached?.items?.length) {
-          setItems(cached.items.slice(0, perPage));
+          setItems(
+            filterUnreadItems(cached.items.slice(0, perPage), currentReadIds),
+          );
           const ageMs = Date.now() - cached.fetchedAt;
           if (ageMs < maxAgeMs) {
             setLoading(false);
@@ -103,7 +138,7 @@ export default function FeedPanel({
           token: githubToken,
         });
         if (cancelled) return;
-        setItems(fresh);
+        setItems(filterUnreadItems(fresh, currentReadIds));
         await saveFeedCache({
           fetchedAt: Date.now(),
           language,
@@ -133,19 +168,30 @@ export default function FeedPanel({
   }, [items]);
 
   if (!settings.feedEnabled) return null;
+  if (!loading && items.length === 0) return null;
 
   async function updateSettings(patch: Partial<Settings>): Promise<void> {
     await saveSettings({ ...settings, ...patch });
   }
 
+  async function markAsRead(id: number): Promise<void> {
+    const next = new Set(readIdsRef.current);
+    next.add(id);
+    applyReadIds(next);
+    setItems((prev) => prev.filter((item) => item.id !== id));
+    await saveReadIds(next);
+  }
+
   return (
-    <div className="flex max-h-[42vh] max-w-96 flex-col overflow-hidden rounded-3xl border border-white/15 bg-black/20 shadow-[0_30px_90px_rgba(0,0,0,0.45)] backdrop-blur-2xl">
-      <div className="flex items-center justify-between gap-4 border-b border-white/10 px-6 py-4">
-        <div className="min-w-0">
+    <Panel
+      headerLeft={
+        <>
           <div className="text-[15px] font-semibold text-white/95">GitHunt</div>
           <div className="truncate text-[12px] text-white/70">{title}</div>
-        </div>
-        <div className="flex items-center gap-2">
+        </>
+      }
+      headerRight={
+        <>
           <select
             className="h-9 rounded-2xl border border-white/10 bg-white/10 px-3 text-[12px] text-white/90 outline-none"
             value={language}
@@ -178,25 +224,28 @@ export default function FeedPanel({
               Monthly
             </option>
           </select>
-        </div>
-      </div>
+        </>
+      }
+      bodyClassName="min-h-0 flex-1 overflow-auto px-6 py-5"
+    >
+      {loading && items.length === 0 ? (
+        <div className="text-[12px] text-white/70">Loading…</div>
+      ) : null}
+      {error ? (
+        <div className="text-[12px] text-white/70">⚠ {error}</div>
+      ) : null}
 
-      <div className="min-h-0 flex-1 overflow-auto px-6 py-5">
-        {loading && items.length === 0 ? (
-          <div className="text-[12px] text-white/70">Loading…</div>
-        ) : null}
-        {error ? (
-          <div className="text-[12px] text-white/70">⚠ {error}</div>
-        ) : null}
-
-        <div className="mt-2 divide-y divide-white/10">
-          {items.slice(0, perPage).map((r) => (
+      <div className="mt-2 divide-y divide-white/10">
+        {items.slice(0, perPage).map((r) => (
+          <div
+            key={r.id}
+            className="group flex gap-4 py-4 first:pt-0 last:pb-0"
+          >
             <a
-              key={r.id}
               href={r.htmlUrl}
               target="_blank"
               rel="noreferrer"
-              className="group flex gap-4 py-4 first:pt-0 last:pb-0"
+              className="flex min-w-0 flex-1 gap-4"
             >
               <div className="min-w-0 flex-1">
                 <div className="truncate text-[14px] font-semibold text-white/95 group-hover:underline">
@@ -229,17 +278,29 @@ export default function FeedPanel({
                 />
               ) : null}
             </a>
-          ))}
-        </div>
-
-        {!githubToken.trim() ? (
-          <div
-            className={`mt-4 text-[12px] ${rateLimited ? "text-amber-200/90" : "text-white/60"}`}
-          >
-            Tip: add a GitHub token in Options to avoid rate limits.
+            <button
+              type="button"
+              aria-label="Mark as read"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                void markAsRead(r.id);
+              }}
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/5 text-[14px] text-white/70 transition hover:border-white/30 hover:bg-white/15 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+            >
+              ✓
+            </button>
           </div>
-        ) : null}
+        ))}
       </div>
-    </div>
+
+      {!githubToken.trim() ? (
+        <div
+          className={`mt-4 text-[12px] ${rateLimited ? "text-amber-200/90" : "text-white/60"}`}
+        >
+          Tip: add a GitHub token in Options to avoid rate limits.
+        </div>
+      ) : null}
+    </Panel>
   );
 }

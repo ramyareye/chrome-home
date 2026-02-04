@@ -8,7 +8,7 @@ type UnsplashCacheRecord = {
   attribution: WallpaperAttribution;
 };
 
-const KEY = "unsplash_cache_v1";
+const KEY = "unsplash_cache_v2";
 
 function hasChromeLocal(): boolean {
   return (
@@ -81,4 +81,3 @@ export function cacheToResolved(cache: UnsplashCacheRecord, durationMs: number):
     attribution: cache.attribution
   };
 }
-

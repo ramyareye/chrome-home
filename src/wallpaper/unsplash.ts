@@ -2,9 +2,16 @@ import type { WallpaperAttribution, WallpaperItem } from "@/wallpaper/types";
 
 type UnsplashPhoto = {
   id: string;
+  description?: string | null;
+  alt_description?: string | null;
   links: { html: string; download_location: string };
   urls: { raw: string; full: string; regular: string; small: string };
   user: { name: string; links: { html: string } };
+  location?: {
+    name?: string | null;
+    city?: string | null;
+    country?: string | null;
+  } | null;
 };
 
 function getAccessKey(): string {
@@ -65,12 +72,20 @@ export async function fetchUnsplashRandomImage(params: {
   }
 
   const imageUrl = buildImageUrl(photo);
+  const description = (photo.description ?? photo.alt_description ?? "").trim();
+  const locationName = (photo.location?.name ?? "").trim();
+  const locationCity = (photo.location?.city ?? "").trim();
+  const locationCountry = (photo.location?.country ?? "").trim();
   const attribution: WallpaperAttribution = {
     providerName: "Unsplash",
     photoUrl: withUtm(photo.links.html),
     authorName: photo.user.name,
     authorUrl: withUtm(photo.user.links.html),
-    providerUrl: withUtm("https://unsplash.com")
+    providerUrl: withUtm("https://unsplash.com"),
+    description: description || undefined,
+    locationName: locationName || undefined,
+    locationCity: locationCity || undefined,
+    locationCountry: locationCountry || undefined
   };
 
   const item: WallpaperItem = {

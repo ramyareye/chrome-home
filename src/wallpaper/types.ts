@@ -19,4 +19,8 @@ export type WallpaperAttribution = {
   authorName: string;
   authorUrl: string;
   providerUrl: string;
+  description?: string;
+  locationName?: string;
+  locationCity?: string;
+  locationCountry?: string;
 };

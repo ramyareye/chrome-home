@@ -18,6 +18,7 @@ import WallpaperBackground from "@/wallpaper/WallpaperBackground";
 import type { WallpaperAttribution } from "@/wallpaper/types";
 import FeedPanel from "@/feed/FeedPanel";
 import { loadGithubToken } from "@/feed/githubToken";
+import Panel from "@/ui/Panel";
 
 function applyThemeToBody(settings: Settings): void {
   const body = document.body;
@@ -99,7 +100,14 @@ export default function NewtabApp(): React.JSX.Element {
 
   const photoBg = settings.theme === "photo" ? safeUrl(settings.photoUrl) : "";
   const lockDate = useMemo(() => formatLockDate(now), [now]);
-
+  const hasAttributionMeta = Boolean(
+    attribution?.description ||
+    attribution?.locationName ||
+    attribution?.locationCity ||
+    attribution?.locationCountry ||
+    attribution?.authorName,
+  );
+  console.log({ settings, attribution });
   return (
     <div
       className={`relative min-h-screen ${
@@ -140,116 +148,118 @@ export default function NewtabApp(): React.JSX.Element {
         </div>
       </div> */}
 
-      <div className="fixed bottom-8 z-30 w-full">
-        <div className="flex justify-between gap-4 mx-4">
+      <div className="fixed bottom-16 z-30 w-full">
+        <div className="flex flex-row-reverse justify-between gap-4 mx-4">
           <FeedPanel settings={settings} githubToken={githubToken} />
 
-          <div className="flex max-h-[42vh] max-w-96 flex-col overflow-hidden rounded-3xl border border-white/15 bg-black/20 shadow-[0_30px_90px_rgba(0,0,0,0.45)] backdrop-blur-2xl">
-            <div className="flex items-center justify-between gap-4 border-b border-white/10 px-6 py-4">
-              <div>
+          <Panel
+            headerLeft={
+              <>
                 <div className="text-[15px] font-semibold text-white/95">
                   Todos
                 </div>
                 <div className="text-[12px] text-white/70">
                   Stored locally in this browser
                 </div>
-              </div>
+              </>
+            }
+            headerRight={
               <div className="text-[12px] text-white/70">
                 {todos.length} items
               </div>
-            </div>
+            }
+            bodyClassName="min-h-0 flex-1 px-6 py-5"
+          >
+            <form onSubmit={addTodo} className="flex items-center gap-3">
+              <input
+                className="h-11 w-full rounded-2xl border border-white/15 bg-white/10 px-4 text-[15px] text-white placeholder:text-white/60 shadow-sm outline-none focus:border-white/25 focus:ring-4 focus:ring-white/10"
+                value={todoText}
+                onChange={(e) => setTodoText(e.target.value)}
+                placeholder="Add a task…"
+              />
+              <button
+                className="inline-flex h-11 w-[90px] items-center justify-center rounded-2xl bg-white/90 text-[15px] font-semibold text-black shadow-sm transition hover:bg-white"
+                type="submit"
+              >
+                Add
+              </button>
+            </form>
 
-            <div className="min-h-0 flex-1 px-6 py-5">
-              <form onSubmit={addTodo} className="flex items-center gap-3">
-                <input
-                  className="h-11 w-full rounded-2xl border border-white/15 bg-white/10 px-4 text-[15px] text-white placeholder:text-white/60 shadow-sm outline-none focus:border-white/25 focus:ring-4 focus:ring-white/10"
-                  value={todoText}
-                  onChange={(e) => setTodoText(e.target.value)}
-                  placeholder="Add a task…"
-                />
-                <button
-                  className="inline-flex h-11 w-[90px] items-center justify-center rounded-2xl bg-white/90 text-[15px] font-semibold text-black shadow-sm transition hover:bg-white"
-                  type="submit"
+            <div className="mt-4 min-h-0 flex-1 space-y-2 overflow-auto pr-1">
+              {todos.length === 0 ? (
+                <div className="text-[12px] text-white/70">No todos yet.</div>
+              ) : null}
+              {todos.slice(0, 50).map((t) => (
+                <div
+                  key={t.id}
+                  className="flex items-start gap-3 rounded-3xl border border-white/10 bg-white/10 px-4 py-3 shadow-sm"
                 >
-                  Add
-                </button>
-              </form>
-
-              <div className="mt-4 min-h-0 flex-1 space-y-2 overflow-auto pr-1">
-                {todos.length === 0 ? (
-                  <div className="text-[12px] text-white/70">No todos yet.</div>
-                ) : null}
-                {todos.slice(0, 50).map((t) => (
+                  <input
+                    type="checkbox"
+                    checked={t.done}
+                    onChange={() => toggleTodo(t.id)}
+                    aria-label="Toggle todo"
+                    className="mt-1 h-4 w-4"
+                  />
                   <div
-                    key={t.id}
-                    className="flex items-start gap-3 rounded-3xl border border-white/10 bg-white/10 px-4 py-3 shadow-sm"
+                    className={`min-w-0 flex-1 text-[14px] leading-snug text-white ${
+                      t.done ? "line-through opacity-70" : ""
+                    }`}
                   >
-                    <input
-                      type="checkbox"
-                      checked={t.done}
-                      onChange={() => toggleTodo(t.id)}
-                      aria-label="Toggle todo"
-                      className="mt-1 h-4 w-4"
-                    />
-                    <div
-                      className={`min-w-0 flex-1 text-[14px] leading-snug text-white ${
-                        t.done ? "line-through opacity-70" : ""
-                      }`}
-                    >
-                      {t.text}
-                    </div>
-                    <button
-                      className="inline-flex h-9 items-center justify-center rounded-2xl border border-white/10 bg-white/10 px-3 text-[14px] font-semibold text-white/90 hover:bg-white/15"
-                      type="button"
-                      onClick={() => deleteTodo(t.id)}
-                      aria-label="Delete"
-                    >
-                      ✕
-                    </button>
+                    {t.text}
                   </div>
-                ))}
-                {todos.length > 50 ? (
-                  <div className="text-[12px] text-white/60">
-                    Showing 50 of {todos.length}…
-                  </div>
-                ) : null}
-              </div>
+                  <button
+                    className="inline-flex h-9 items-center justify-center rounded-2xl border border-white/10 bg-white/10 px-3 text-[14px] font-semibold text-white/90 hover:bg-white/15"
+                    type="button"
+                    onClick={() => deleteTodo(t.id)}
+                    aria-label="Delete"
+                  >
+                    ✕
+                  </button>
+                </div>
+              ))}
+              {todos.length > 50 ? (
+                <div className="text-[12px] text-white/60">
+                  Showing 50 of {todos.length}…
+                </div>
+              ) : null}
             </div>
-          </div>
+          </Panel>
         </div>
       </div>
 
       {settings.wallpaperEnabled &&
       settings.wallpaperSource === "unsplash" &&
       settings.wallpaperAttribution &&
-      attribution ? (
-        <div className="fixed bottom-4 left-4 z-30 text-[12px] text-white/80 drop-shadow">
-          <a
-            className="underline decoration-white/30 underline-offset-2 hover:text-white"
-            href={attribution.photoUrl}
-            target="_blank"
-            rel="noreferrer"
-          >
-            Photo
-          </a>{" "}
-          <span className="text-white/70">by</span>{" "}
-          <a
-            className="underline decoration-white/30 underline-offset-2 hover:text-white"
-            href={attribution.authorUrl}
-            target="_blank"
-            rel="noreferrer"
-          >
-            {attribution.authorName}
-          </a>{" "}
-          <span className="text-white/70">on</span>{" "}
-          <a
-            className="underline decoration-white/30 underline-offset-2 hover:text-white"
-            href={attribution.providerUrl}
-            target="_blank"
-            rel="noreferrer"
-          >
-            Unsplash
-          </a>
+      attribution &&
+      hasAttributionMeta ? (
+        <div className="fixed bottom-4 z-30 w-full px-4 flex items-center">
+          <div className="mx-auto inline-flex max-w-[90vw] flex-col items-center gap-1 rounded-full border border-white/10 bg-black/35 px-4 py-2 text-center text-[12px] text-white/85 shadow-[0_12px_40px_rgba(0,0,0,0.35)] backdrop-blur-md">
+            <div className="max-w-[90vw] truncate text-white/90">
+              {attribution.description ? attribution.description + " - " : null}
+              {attribution.locationName ||
+              attribution.locationCity ||
+              attribution.locationCountry
+                ? [
+                    attribution.locationName,
+                    attribution.locationCity,
+                    // attribution.locationCountry,
+                  ]
+                    .filter(Boolean)
+                    .join(" / ")
+                : null}
+            </div>
+
+            {!attribution.description &&
+            !attribution.locationName &&
+            !attribution.locationCity &&
+            !attribution.locationCountry &&
+            attribution.authorName ? (
+              <div className="max-w-[90vw] truncate text-white/70">
+                Photo by {attribution.authorName}
+              </div>
+            ) : null}
+          </div>
         </div>
       ) : null}
     </div>
