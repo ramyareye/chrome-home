@@ -5,12 +5,13 @@ React + Vite Chrome extension that overrides the New Tab page with:
 - Google search
 - Editable shortcuts
 - Simple todo list
+- TailwindCSS + Apple-like glass/material UI
 
 ## Build
 
 ```bash
-npm install
-npm run build
+bun install
+bun run build
 ```
 
 This produces `dist/` containing `manifest.json`, `newtab.html`, and `options.html`.
@@ -27,8 +28,7 @@ This produces `dist/` containing `manifest.json`, `newtab.html`, and `options.ht
 Because Chrome’s New Tab override must load an extension page, the easiest loop is:
 
 ```bash
-npm run build:watch
+bun run build:watch
 ```
 
 Then go to `chrome://extensions` and click **Reload** on the extension.
-

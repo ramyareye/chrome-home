@@ -3,17 +3,18 @@ import type { QuickLink, Settings, ThemePreset } from "@/lib/defaults";
 import { defaultSettings } from "@/lib/defaults";
 import { loadSettings, saveSettings } from "@/lib/storage";
 import { safeUrl, uid } from "@/lib/utils";
-import "@/ui/styles.css";
+import "@/ui/app.css";
 
 function applyThemeToBody(theme: ThemePreset, photoUrl: string): void {
   const body = document.body;
   body.classList.remove("theme-clean", "theme-dark", "theme-photo");
   body.classList.add(`theme-${theme}`);
+  document.documentElement.classList.toggle("dark", theme === "dark");
   if (theme === "photo" && photoUrl) {
     const url = safeUrl(photoUrl);
-    body.style.setProperty("--bg", url ? `url("${url}")` : "#0b1220");
+    body.style.setProperty("--bg-image", url ? `url("${url}")` : "none");
   } else {
-    body.style.removeProperty("--bg");
+    body.style.removeProperty("--bg-image");
   }
 }
 
@@ -70,40 +71,41 @@ export default function OptionsApp(): React.JSX.Element {
   }
 
   return (
-    <div className="appShell">
-      <div style={{ width: "min(960px, 100%)" }}>
-        <section className="panel">
-          <div className="panelHeader">
-            <div>
-              <div style={{ fontWeight: 900, fontSize: 18 }}>Chrome Home Settings</div>
-              <div className="muted tiny">Changes apply to your New Tab instantly.</div>
-            </div>
-            <div className="row">
-              <div className="tiny muted" aria-live="polite">
-                {status}
+    <div className="min-h-full px-6 py-10">
+      <div className="mx-auto w-full max-w-[960px]">
+        <section className="glass-panel overflow-hidden">
+          <header className="flex items-start justify-between gap-6 border-b border-black/5 px-6 py-5 dark:border-white/10">
+            <div className="min-w-0">
+              <div className="text-[17px] font-semibold tracking-[-0.01em]">Chrome Home Settings</div>
+              <div className="mt-1 text-[12px] text-slate-500 dark:text-slate-400">
+                Changes apply to your New Tab instantly.
               </div>
             </div>
-          </div>
-          <div className="panelBody" style={{ display: "grid", gap: 14 }}>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-              <label style={{ display: "grid", gap: 6 }}>
-                <div className="tiny muted" style={{ fontWeight: 800 }}>
+            <div className="shrink-0 text-[12px] text-slate-500 dark:text-slate-400" aria-live="polite">
+              {status}
+            </div>
+          </header>
+
+          <div className="px-6 py-6">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <label className="grid gap-2">
+                <div className="text-[12px] font-semibold text-slate-600 dark:text-slate-300">
                   Display name
                 </div>
                 <input
-                  className="input"
+                  className="control"
                   value={settings.displayName}
                   onChange={(e) => void persist({ ...settings, displayName: e.target.value })}
                   placeholder="e.g. Reza"
                 />
               </label>
 
-              <label style={{ display: "grid", gap: 6 }}>
-                <div className="tiny muted" style={{ fontWeight: 800 }}>
+              <label className="grid gap-2">
+                <div className="text-[12px] font-semibold text-slate-600 dark:text-slate-300">
                   Theme
                 </div>
                 <select
-                  className="input"
+                  className="control"
                   value={settings.theme}
                   onChange={(e) =>
                     void persist({ ...settings, theme: e.target.value as ThemePreset })
@@ -116,82 +118,78 @@ export default function OptionsApp(): React.JSX.Element {
               </label>
             </div>
 
-            <label style={{ display: "grid", gap: 6, opacity: canUsePhoto ? 1 : 0.55 }}>
-              <div className="tiny muted" style={{ fontWeight: 800 }}>
+            <div className={`mt-4 grid gap-2 ${canUsePhoto ? "" : "opacity-60"}`}>
+              <div className="text-[12px] font-semibold text-slate-600 dark:text-slate-300">
                 Photo URL (only for Photo theme)
               </div>
               <input
-                className="input"
+                className="control"
                 value={settings.photoUrl}
                 disabled={!canUsePhoto}
                 onChange={(e) => void persist({ ...settings, photoUrl: e.target.value })}
                 placeholder="https://…"
               />
-              <div className="tiny muted">
+              <div className="text-[12px] text-slate-500 dark:text-slate-400">
                 Tip: use a direct image URL (jpg/png). If it looks blank, try a different host.
               </div>
-            </label>
+            </div>
 
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-              <label style={{ display: "flex", gap: 10, alignItems: "center" }}>
+            <div className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-2">
+              <label className="flex items-center gap-3 rounded-3xl border border-black/10 bg-white/40 px-4 py-3 text-[14px] shadow-sm dark:border-white/10 dark:bg-white/5">
                 <input
                   type="checkbox"
                   checked={settings.showSearch}
                   onChange={(e) => void persist({ ...settings, showSearch: e.target.checked })}
+                  className="h-4 w-4 accent-blue-500"
                 />
                 <span>Show Google search</span>
               </label>
-              <label style={{ display: "flex", gap: 10, alignItems: "center" }}>
+              <label className="flex items-center gap-3 rounded-3xl border border-black/10 bg-white/40 px-4 py-3 text-[14px] shadow-sm dark:border-white/10 dark:bg-white/5">
                 <input
                   type="checkbox"
                   checked={settings.openLinksInNewTab}
                   onChange={(e) =>
                     void persist({ ...settings, openLinksInNewTab: e.target.checked })
                   }
+                  className="h-4 w-4 accent-blue-500"
                 />
                 <span>Open shortcuts in new tab</span>
               </label>
             </div>
 
-            <div className="panel" style={{ boxShadow: "none" }}>
-              <div className="panelHeader">
+            <div className="mt-6 overflow-hidden rounded-3xl border border-black/10 bg-white/35 shadow-sm dark:border-white/10 dark:bg-white/5">
+              <div className="flex items-center justify-between gap-6 border-b border-black/5 px-5 py-4 dark:border-white/10">
                 <div>
-                  <div style={{ fontWeight: 900 }}>Shortcuts</div>
-                  <div className="tiny muted">{validLinks.length} valid URLs</div>
+                  <div className="text-[15px] font-semibold">Shortcuts</div>
+                  <div className="mt-0.5 text-[12px] text-slate-500 dark:text-slate-400">
+                    {validLinks.length} valid URLs
+                  </div>
                 </div>
-                <button className="btn btnPrimary" type="button" onClick={addLink}>
+                <button className="btn btn-primary h-10 px-4" type="button" onClick={addLink}>
                   Add shortcut
                 </button>
               </div>
-              <div className="panelBody" style={{ display: "grid", gap: 10 }}>
+              <div className="space-y-3 px-5 py-4">
                 {settings.links.map((l) => {
                   const url = safeUrl(l.url);
                   return (
                     <div
                       key={l.id}
-                      style={{
-                        display: "grid",
-                        gridTemplateColumns: "1fr 1.4fr auto",
-                        gap: 10,
-                        alignItems: "center"
-                      }}
+                      className="grid grid-cols-1 gap-3 md:grid-cols-[1fr_1.4fr_auto] md:items-center"
                     >
                       <input
-                        className="input"
+                        className="control"
                         value={l.title}
                         onChange={(e) => updateLink(l.id, { title: e.target.value })}
                         placeholder="Title"
                       />
                       <input
-                        className="input"
+                        className={`control ${url ? "" : "border-red-500/50"}`}
                         value={l.url}
                         onChange={(e) => updateLink(l.id, { url: e.target.value })}
                         placeholder="https://…"
-                        style={{
-                          borderColor: url ? undefined : "rgba(239, 68, 68, 0.6)"
-                        }}
                       />
-                      <button className="btn" type="button" onClick={() => removeLink(l.id)}>
+                      <button className="btn h-11 w-full md:w-auto" type="button" onClick={() => removeLink(l.id)}>
                         Remove
                       </button>
                     </div>
@@ -205,4 +203,3 @@ export default function OptionsApp(): React.JSX.Element {
     </div>
   );
 }
-

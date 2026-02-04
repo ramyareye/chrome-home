@@ -8,7 +8,7 @@
     "strict": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "types": ["chrome"],
+    "types": ["chrome", "node"],
     "baseUrl": ".",
     "paths": {
       "@/*": ["src/*"]
@@ -16,4 +16,3 @@
   },
   "include": ["src", "newtab.html", "options.html", "vite.config.ts"]
 }
-

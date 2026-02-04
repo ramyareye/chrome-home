@@ -1,13 +1,16 @@
 import react from "@vitejs/plugin-react";
-import { resolve } from "node:path";
+import { resolve, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
+
+const rootDir = dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
   plugins: [react()],
   base: "./",
   resolve: {
     alias: {
-      "@": resolve(__dirname, "src")
+      "@": resolve(rootDir, "src")
     }
   },
   build: {
@@ -15,8 +18,8 @@ export default defineConfig({
     emptyOutDir: true,
     rollupOptions: {
       input: {
-        newtab: resolve(__dirname, "newtab.html"),
-        options: resolve(__dirname, "options.html")
+        newtab: resolve(rootDir, "newtab.html"),
+        options: resolve(rootDir, "options.html")
       }
     }
   }
