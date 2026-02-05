@@ -1,4 +1,9 @@
-import { SETTINGS_KEY, TODOS_KEY, defaultSettings } from "@/lib/defaults";
+import {
+  SETTINGS_KEY,
+  TODOS_KEY,
+  defaultSettings,
+  defaultTodos
+} from "@/lib/defaults";
 import type { Settings, Todo } from "@/lib/defaults";
 
 function hasChromeStorage(): boolean {
@@ -62,9 +67,11 @@ export async function saveSettings(settings: Settings): Promise<void> {
 
 export async function loadTodos(): Promise<Todo[]> {
   if (hasChromeStorage()) {
-    return (await getFromChrome<Todo[]>("local", TODOS_KEY)) ?? [];
+    const value = await getFromChrome<Todo[]>("local", TODOS_KEY);
+    return value === undefined ? defaultTodos : value;
   }
-  return getFromLocalStorage<Todo[]>(TODOS_KEY) ?? [];
+  const value = getFromLocalStorage<Todo[]>(TODOS_KEY);
+  return value === undefined ? defaultTodos : value;
 }
 
 export async function saveTodos(todos: Todo[]): Promise<void> {
@@ -97,4 +104,3 @@ export function onSettingsChanged(cb: (next: Settings) => void): () => void {
   window.addEventListener("storage", onStorage);
   return () => window.removeEventListener("storage", onStorage);
 }
-

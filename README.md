@@ -48,6 +48,17 @@ Example item:
 Notes:
 - Prefer high-resolution images (the engine will animate via transform only).
 
+## macOS lock screen videos (Aerial)
+
+If you’re on macOS and have the Aerial video assets downloaded, you can use them as the wallpaper source:
+
+- In Options, set **Dynamic wallpaper → Source → macOS lock screen videos (Aerial)**
+- Ensure the directory is set to:
+  - `/Library/Application Support/com.apple.idleassetsd/Customer/4KSDR240FPS`
+- In `chrome://extensions`, open this extension’s details and enable **Allow access to file URLs**
+
+This uses `public/aerial/entries.json` (copied from macOS `entries.json`) to build a shuffled playlist of `file://…/*.mov` videos.
+
 ## Unsplash wallpapers (optional)
 
 If you want random wallpapers from Unsplash, create a `.env` file (see `.env.example`) with:

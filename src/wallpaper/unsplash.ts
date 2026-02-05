@@ -33,8 +33,8 @@ function buildImageUrl(photo: UnsplashPhoto): string {
   const u = new URL(photo.urls.raw);
   u.searchParams.set("auto", "format");
   u.searchParams.set("fit", "crop");
-  u.searchParams.set("q", "85");
-  u.searchParams.set("w", "2560");
+  u.searchParams.set("q", "100");
+  u.searchParams.set("w", "3024");
   return u.toString();
 }
 

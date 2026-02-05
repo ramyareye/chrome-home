@@ -242,7 +242,7 @@ export default function NewtabApp(): React.JSX.Element {
               attribution.locationCountry
                 ? [
                     attribution.locationName,
-                    attribution.locationCity,
+                    // attribution.locationCity,
                     // attribution.locationCountry,
                   ]
                     .filter(Boolean)

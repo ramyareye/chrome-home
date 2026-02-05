@@ -131,7 +131,7 @@ export default function OptionsApp(): React.JSX.Element {
                 <div>
                   <div className="text-[15px] font-semibold text-textPrimary dark:text-textPrimaryDark">Dynamic wallpaper</div>
                   <div className={`${ds.secondary} mt-0.5 text-[12px]`}>
-                    Use local assets (`public/wallpapers.json`) or Unsplash (requires `VITE_UNSPLASH_ACCESS_KEY` at build time).
+                    Use local assets (`public/wallpapers.json`), macOS Desktop Pictures, macOS Aerial videos, or Unsplash (requires `VITE_UNSPLASH_ACCESS_KEY` at build time).
                   </div>
                 </div>
               </div>
@@ -170,6 +170,8 @@ export default function OptionsApp(): React.JSX.Element {
                       }
                     >
                       <option value="local">Local playlist (wallpapers.json)</option>
+                      <option value="aerial">macOS lock screen videos (Aerial)</option>
+                      <option value="desktop">macOS Desktop Pictures</option>
                       <option value="unsplash" disabled={!unsplashConfigured}>
                         Unsplash (random)
                       </option>
@@ -222,6 +224,73 @@ export default function OptionsApp(): React.JSX.Element {
                         <option value="portrait">Portrait</option>
                         <option value="squarish">Squarish</option>
                       </select>
+                    </label>
+                  </div>
+                ) : null}
+
+                {settings.wallpaperSource === "aerial" ? (
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                    <label className="grid gap-2 md:col-span-2">
+                      <div className={`${ds.secondary} text-[12px] font-semibold`}>Aerial entries.json (optional)</div>
+                      <input
+                        className={ds.control}
+                        value={settings.aerialEntriesFile}
+                        onChange={(e) => void persist({ ...settings, aerialEntriesFile: e.target.value })}
+                        placeholder="/Library/Application Support/com.apple.idleassetsd/Customer/entries.json"
+                      />
+                      <div className={`${ds.secondary} text-[12px]`}>
+                        If this can’t be read via `file://`, we’ll fall back to the bundled `public/aerial/entries.json`.
+                      </div>
+                    </label>
+
+                    <label className="grid gap-2 md:col-span-2">
+                      <div className={`${ds.secondary} text-[12px] font-semibold`}>Video folder (4KSDR240FPS)</div>
+                      <input
+                        className={ds.control}
+                        value={settings.aerialVideoDirectory}
+                        onChange={(e) => void persist({ ...settings, aerialVideoDirectory: e.target.value })}
+                        placeholder="/Library/Application Support/com.apple.idleassetsd/Customer/4KSDR240FPS"
+                      />
+                      <div className={`${ds.secondary} text-[12px]`}>
+                        Chrome requires enabling “Allow access to file URLs” for this extension in `chrome://extensions`.
+                      </div>
+                    </label>
+
+                    <label className="grid gap-2">
+                      <div className={`${ds.secondary} text-[12px] font-semibold`}>Switch video every</div>
+                      <select
+                        className={ds.control}
+                        value={String(settings.wallpaperVideoDurationMs)}
+                        onChange={(e) =>
+                          void persist({
+                            ...settings,
+                            wallpaperVideoDurationMs: Number(e.target.value) || 60000
+                          })
+                        }
+                      >
+                        <option value="30000">30s</option>
+                        <option value="45000">45s</option>
+                        <option value="60000">60s</option>
+                        <option value="90000">90s</option>
+                        <option value="120000">2 min</option>
+                      </select>
+                    </label>
+                  </div>
+                ) : null}
+
+                {settings.wallpaperSource === "desktop" ? (
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                    <label className="grid gap-2 md:col-span-2">
+                      <div className={`${ds.secondary} text-[12px] font-semibold`}>Ordered pictures plist</div>
+                      <input
+                        className={ds.control}
+                        value={settings.desktopPicturesPlistFile}
+                        onChange={(e) => void persist({ ...settings, desktopPicturesPlistFile: e.target.value })}
+                        placeholder="/System/Library/Desktop Pictures/.orderedPictures.plist"
+                      />
+                      <div className={`${ds.secondary} text-[12px]`}>
+                        We read this plist and `.madesktop` thumbnails to build a shuffled image playlist (requires “Allow access to file URLs”).
+                      </div>
                     </label>
                   </div>
                 ) : null}

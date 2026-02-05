@@ -1,8 +1,15 @@
-export type WallpaperItem = {
-  type: "image";
-  src: string;
-  duration: number;
-};
+export type WallpaperItem =
+  | {
+      type: "image";
+      src: string;
+      duration: number;
+    }
+  | {
+      type: "video";
+      src: string;
+      duration: number;
+      poster?: string;
+    };
 
 export type MotionParams = {
   fromScale: number;

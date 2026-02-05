@@ -7,6 +7,8 @@ import {
   preloadWallpaper,
   resolveWallpaperSrc
 } from "@/wallpaper/engine";
+import { loadAerialPlaylist } from "@/wallpaper/aerial";
+import { loadMacDesktopPicturesPlaylist } from "@/wallpaper/macosDesktop";
 import { fetchUnsplashRandomImage } from "@/wallpaper/unsplash";
 import { cacheToResolved, loadUnsplashCache, saveUnsplashCache } from "@/wallpaper/unsplashCache";
 
@@ -25,13 +27,14 @@ function randomBetween(min: number, max: number): number {
 }
 
 function randomMotion(): MotionParams {
-  const fromScale = randomBetween(1.0, 1.02);
-  const toScale = randomBetween(1.10, 1.14);
+  // Keep scale high enough to avoid edge gaps when translating.
+  const fromScale = randomBetween(1.06, 1.1);
+  const toScale = randomBetween(1.12, 1.18);
 
-  const aX = randomBetween(-2.5, 2.5);
-  const aY = randomBetween(-2.5, 2.5);
-  const bX = randomBetween(-2.5, 2.5);
-  const bY = randomBetween(-2.5, 2.5);
+  const aX = randomBetween(-2.0, 2.0);
+  const aY = randomBetween(-2.0, 2.0);
+  const bX = randomBetween(-2.0, 2.0);
+  const bY = randomBetween(-2.0, 2.0);
 
   return {
     fromScale,
@@ -61,7 +64,7 @@ function Media({
   const src = resolveWallpaperSrc(item.src);
 
   const style = useMemo(() => {
-    if (!motionEnabled || !motion) return undefined;
+    if (item.type !== "image" || !motionEnabled || !motion) return undefined;
     return {
       ["--kb-from-scale" as any]: String(motion.fromScale),
       ["--kb-to-scale" as any]: String(motion.toScale),
@@ -71,7 +74,23 @@ function Media({
       ["--kb-to-y" as any]: motion.toY,
       ["--kb-duration" as any]: `${kenBurnsMs}ms`
     } as React.CSSProperties;
-  }, [kenBurnsMs, motion, motionEnabled]);
+  }, [item.type, kenBurnsMs, motion, motionEnabled]);
+
+  if (item.type === "video") {
+    return (
+      <video
+        key={src}
+        className="h-full w-full object-cover"
+        src={src}
+        poster={item.poster ? resolveWallpaperSrc(item.poster) : undefined}
+        muted
+        playsInline
+        autoPlay
+        loop
+        preload="auto"
+      />
+    );
+  }
 
   return (
     <img
@@ -91,8 +110,9 @@ type Props = {
 type Resolved = { item: WallpaperItem; attribution: WallpaperAttribution | null };
 
 export default function WallpaperBackground({ settings, onAttributionChange }: Props): React.JSX.Element | null {
-  const [playlist, setPlaylist] = useState<WallpaperItem[]>([]);
-  const [fallback, setFallback] = useState<WallpaperItem[]>([]);
+  const [localPlaylist, setLocalPlaylist] = useState<WallpaperItem[]>([]);
+  const [aerialPlaylist, setAerialPlaylist] = useState<WallpaperItem[]>([]);
+  const [desktopPlaylist, setDesktopPlaylist] = useState<WallpaperItem[]>([]);
   const [active, setActive] = useState<"a" | "b">("a");
   const [fadeMs, setFadeMs] = useState<number>(0);
   const [layerA, setLayerA] = useState<LayerState>({ item: null, motion: null, attribution: null });
@@ -110,6 +130,7 @@ export default function WallpaperBackground({ settings, onAttributionChange }: P
   const crossfadeMs = clamp(settings.wallpaperCrossfadeMs, 600, 5000);
   const kenBurnsMs = clamp(settings.wallpaperKenBurnsMs, 15000, 120000);
   const refreshMs = clamp(settings.wallpaperRemoteDurationMs, 60_000, 3_600_000);
+  const videoDurationMs = clamp(settings.wallpaperVideoDurationMs, 5000, 600_000);
 
   useEffect(() => {
     let mounted = true;
@@ -118,10 +139,10 @@ export default function WallpaperBackground({ settings, onAttributionChange }: P
       try {
         const raw = await loadWallpaperPlaylist(cfg.playlistPath);
         if (!mounted) return;
-        setFallback(raw);
+        setLocalPlaylist(raw);
       } catch {
         if (!mounted) return;
-        setFallback([]);
+        setLocalPlaylist([]);
       }
     })();
     return () => {
@@ -131,8 +152,8 @@ export default function WallpaperBackground({ settings, onAttributionChange }: P
 
   useEffect(() => {
     let mounted = true;
-    if (settings.wallpaperSource !== "local") {
-      setPlaylist([]);
+    if (settings.wallpaperSource !== "aerial") {
+      setAerialPlaylist([]);
       return () => {
         mounted = false;
       };
@@ -140,19 +161,51 @@ export default function WallpaperBackground({ settings, onAttributionChange }: P
 
     void (async () => {
       try {
-        const cfg = createEngineConfig();
-        const raw = await loadWallpaperPlaylist(cfg.playlistPath);
+        const raw = await loadAerialPlaylist({
+          entriesFile: settings.aerialEntriesFile,
+          videoDirectory: settings.aerialVideoDirectory,
+          durationMs: videoDurationMs
+        });
         if (!mounted) return;
-        setPlaylist(raw);
+        setAerialPlaylist(raw);
       } catch {
         if (!mounted) return;
-        setPlaylist([]);
+        setAerialPlaylist([]);
       }
     })();
     return () => {
       mounted = false;
     };
-  }, [settings.wallpaperSource]);
+  }, [settings.wallpaperSource, settings.aerialEntriesFile, settings.aerialVideoDirectory, videoDurationMs]);
+
+  useEffect(() => {
+    let mounted = true;
+    if (settings.wallpaperSource !== "desktop") {
+      setDesktopPlaylist([]);
+      return () => {
+        mounted = false;
+      };
+    }
+
+    void (async () => {
+      try {
+        const raw = await loadMacDesktopPicturesPlaylist({
+          orderedPlistFile: settings.desktopPicturesPlistFile,
+          durationMs: clamp(settings.wallpaperKenBurnsMs, 15000, 120000),
+          shuffle: true
+        });
+        if (!mounted) return;
+        setDesktopPlaylist(raw);
+      } catch {
+        if (!mounted) return;
+        setDesktopPlaylist([]);
+      }
+    })();
+
+    return () => {
+      mounted = false;
+    };
+  }, [settings.wallpaperSource, settings.desktopPicturesPlistFile, settings.wallpaperKenBurnsMs]);
 
   useEffect(() => {
     // Reset Unsplash cache whenever query/orientation changes.
@@ -173,11 +226,15 @@ export default function WallpaperBackground({ settings, onAttributionChange }: P
     };
 
     const isLocal = settings.wallpaperSource === "local";
+    const isAerial = settings.wallpaperSource === "aerial";
+    const isDesktop = settings.wallpaperSource === "desktop";
+    const isPlaylist = isLocal || isAerial || isDesktop;
+    const playlist =
+      isLocal ? localPlaylist : isAerial ? aerialPlaylist : isDesktop ? (desktopPlaylist.length ? desktopPlaylist : localPlaylist) : [];
 
     if (
       !settings.wallpaperEnabled ||
-      (isLocal && playlist.length === 0) ||
-      (!isLocal && fallback.length === 0 && settings.wallpaperSource === "unsplash")
+      (isPlaylist && playlist.length === 0)
     ) {
       setLayerA({ item: null, motion: null, attribution: null });
       setLayerB({ item: null, motion: null, attribution: null });
@@ -188,7 +245,7 @@ export default function WallpaperBackground({ settings, onAttributionChange }: P
     let cancelled = false;
 
     const getResolved = async (index: number): Promise<Resolved | null> => {
-      if (isLocal) {
+      if (isPlaylist) {
         const item = playlist[index % playlist.length];
         if (!item) return null;
         return { item, attribution: null };
@@ -207,7 +264,7 @@ export default function WallpaperBackground({ settings, onAttributionChange }: P
     };
 
     const start = async (): Promise<void> => {
-      if (isLocal) {
+      if (isPlaylist) {
         const firstResolved = await getResolved(indexRef.current);
         if (cancelled || !firstResolved) return;
 
@@ -269,7 +326,7 @@ export default function WallpaperBackground({ settings, onAttributionChange }: P
 
       let placeholderTimer: number | null = null;
       const showPlaceholder = () => {
-        const placeholder = fallback[indexRef.current % fallback.length] ?? null;
+        const placeholder = localPlaylist[indexRef.current % localPlaylist.length] ?? null;
         if (!placeholder) return;
         activeRef.current = "a";
         setActive("a");
@@ -378,13 +435,17 @@ export default function WallpaperBackground({ settings, onAttributionChange }: P
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
-    playlist,
-    fallback,
+    localPlaylist,
+    aerialPlaylist,
+    desktopPlaylist,
     settings.wallpaperEnabled,
     settings.wallpaperAttribution,
     settings.wallpaperSource,
     settings.unsplashQuery,
     settings.unsplashOrientation,
+    settings.desktopPicturesPlistFile,
+    settings.aerialEntriesFile,
+    settings.aerialVideoDirectory,
     crossfadeMs,
     kenBurnsMs,
     motionEnabled

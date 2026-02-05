@@ -14,13 +14,17 @@ export type Settings = {
   openLinksInNewTab: boolean;
   wallpaperEnabled: boolean;
   wallpaperMotion: boolean;
-  wallpaperSource: "local" | "unsplash";
+  wallpaperSource: "local" | "unsplash" | "aerial" | "desktop";
   wallpaperRemoteDurationMs: number;
   wallpaperKenBurnsMs: number;
   wallpaperCrossfadeMs: number;
+  wallpaperVideoDurationMs: number;
   wallpaperAttribution: boolean;
   unsplashQuery: string;
   unsplashOrientation: "landscape" | "portrait" | "squarish";
+  aerialEntriesFile: string;
+  aerialVideoDirectory: string;
+  desktopPicturesPlistFile: string;
   feedEnabled: boolean;
   feedLanguage: string;
   feedRange: "daily" | "weekly" | "monthly";
@@ -38,6 +42,21 @@ export type Todo = {
 export const SETTINGS_KEY = "settings_v1";
 export const TODOS_KEY = "todos_v1";
 
+export const defaultTodos: Todo[] = [
+  {
+    id: "todo-github-home-feed-widget",
+    text: "Add https://github.com/ personal homepage feed widget",
+    done: false,
+    createdAt: 1770249600000
+  },
+  {
+    id: "todo-macos-desktop-pictures-research",
+    text: "Research /System/Library/Desktop Pictures structure (.orderedPictures.plist, .madesktop, .wallpapers) for better wallpaper support",
+    done: false,
+    createdAt: 1770249600000
+  }
+];
+
 export const defaultSettings: Settings = {
   displayName: "",
   theme: "clean",
@@ -50,9 +69,13 @@ export const defaultSettings: Settings = {
   wallpaperRemoteDurationMs: 900000,
   wallpaperKenBurnsMs: 45000,
   wallpaperCrossfadeMs: 2000,
+  wallpaperVideoDurationMs: 60000,
   wallpaperAttribution: true,
   unsplashQuery: "mac wallpaper",
   unsplashOrientation: "landscape",
+  aerialEntriesFile: "/Library/Application Support/com.apple.idleassetsd/Customer/entries.json",
+  aerialVideoDirectory: "/Library/Application Support/com.apple.idleassetsd/Customer/4KSDR240FPS",
+  desktopPicturesPlistFile: "/System/Library/Desktop Pictures/.orderedPictures.plist",
   feedEnabled: true,
   feedLanguage: "",
   feedRange: "weekly",
